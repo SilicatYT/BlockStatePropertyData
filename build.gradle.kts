@@ -1,5 +1,10 @@
 plugins {
     id("java")
+    id("application")
+}
+
+application {
+    mainClass = "io.github.silicatyt.bspd.Main"
 }
 
 group = "org.example"

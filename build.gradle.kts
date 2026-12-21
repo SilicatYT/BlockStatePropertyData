@@ -3,6 +3,11 @@ plugins {
     id("application")
 }
 
+val mcVersion = providers.gradleProperty("mc-version").get()
+println("Minecraft version: $mcVersion (change it with \"-Pmc-version=<version>\")")
+val serverJar = ServerJar.download(mcVersion, projectDir.toPath().resolve("server-jars"))
+println("Server jar: $serverJar")
+
 application {
     mainClass = "io.github.silicatyt.bspd.Main"
 }

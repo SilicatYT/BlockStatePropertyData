@@ -1,9 +1,6 @@
 package io.github.silicatyt.bspd;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import com.google.gson.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
@@ -31,7 +28,7 @@ public class Main {
 
         // Write output files
         writeBlockStateProperties(OUTPUT_FOLDER.resolve("block_state_properties.json"), properties, valueClasses);
-        // TODO: Write block_value_classes.json
+        writeBlockValueClasses(OUTPUT_FOLDER.resolve("block_value_classes.json"), properties, valueClasses);
     }
 
 
@@ -66,10 +63,10 @@ public class Main {
     ) throws IOException {
         JsonObject obj = new JsonObject();
 
-        allProperties.forEach((prop, propValueClass) -> {
+        allProperties.forEach((prop, propValueClasses) -> {
             JsonArray valueClassesOfProperty = new JsonArray();
 
-            propValueClass.forEach(key -> {
+            propValueClasses.forEach(key -> {
                 JsonArray valuesOfValueClass = new JsonArray();
                 allValueClasses.get(key).values().forEach(valuesOfValueClass::add);
                 valueClassesOfProperty.add(valuesOfValueClass);
@@ -82,11 +79,55 @@ public class Main {
     }
 
 
-    private static void writeJsonFile(Path path, Object contents) throws IOException {
+    private static void writeBlockValueClasses(
+            Path dest,
+            SortedMap<String, LinkedHashSet<ValueClassKey>> allProperties,
+            Map<ValueClassKey, SortedMap<Comparable<?>, String>> allValueClasses
+    ) throws IOException {
+        JsonObject obj = new JsonObject();
+
+        Map<ValueClassKey, Integer> valueClassIndices = new HashMap<>();
+        collectValueClassIndices(allProperties, valueClassIndices);
+
+        for (Block block : BuiltInRegistries.BLOCK.stream().sorted(Comparator.comparing(block -> BuiltInRegistries.BLOCK.getKey(block).toString())).toList()) {
+            JsonObject blockObj = new JsonObject();
+            obj.add(BuiltInRegistries.BLOCK.getKey(block).toString(), blockObj);
+
+            for (Property<?> property : block.getStateDefinition().getProperties().stream().sorted(Comparator.comparing(Property::getName)).toList()) {
+                JsonObject propertyObj = new JsonObject();
+                blockObj.add(property.getName(), propertyObj);
+                ValueClassKey key = new ValueClassKey(property.getName(), property.getValueClass());
+
+                propertyObj.addProperty("value_class_index", valueClassIndices.get(key));
+
+                JsonArray valueIndices = new JsonArray();
+                property.getPossibleValues().forEach(value -> valueIndices.add(allValueClasses.get(key).headMap(value).size())); // headMap().size() is the value's index for the value class (number of elements before the current)
+                propertyObj.add("value_indices", valueIndices);
+            }
+        }
+
+        writeJsonFile(dest, obj);
+    }
+
+
+    private static void collectValueClassIndices(
+            SortedMap<String, LinkedHashSet<ValueClassKey>> properties,
+            Map<ValueClassKey, Integer> dest
+    ) {
+        for (var entry : properties.entrySet()) {
+            int count = 0;
+            for (ValueClassKey key : entry.getValue()) {
+                dest.put(key, count++);
+            }
+        }
+    }
+
+
+    private static void writeJsonFile(Path path, JsonElement json) throws IOException {
         Files.createDirectories(path.getParent());
         Files.writeString(
                 path,
-                GSON.toJson(contents)
+                GSON.toJson(json)
         );
     }
 

@@ -12,9 +12,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
+/*
+Block state properties can have multiple value sets (value classes). For example, rails and stairs have completely different available values, despite using the same property name.
+Some value classes may share the same values, but they have a different meaning, e.g., "none" for east exists in two separate value classes and therefore represents a different state.
+
+Blocks that use the same value class have the property represent the same thing, but some blocks only know a subset of the values (e.g., carrots have a max "age" of 7, despite the value class going up to 25).
+In-game predicate checks (as of 26.4.1) can't take out-of-range values into account (e.g., checking if a carrot's "age" is less than 8 always returns "false", because the value is not found).
+ */
+
 public class Main {
     private static final Path OUTPUT_FOLDER = Path.of("out");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
 
     public static void main(String[] args) throws IOException {
         SharedConstants.tryDetectVersion();
@@ -86,10 +95,9 @@ public class Main {
     ) throws IOException {
         JsonObject obj = new JsonObject();
 
-        Map<ValueClassKey, Integer> valueClassIndices = new HashMap<>();
-        collectValueClassIndices(allProperties, valueClassIndices);
+        Map<ValueClassKey, Integer> valueClassIndices = collectValueClassIndices(allProperties);
 
-        for (Block block : BuiltInRegistries.BLOCK.stream().sorted(Comparator.comparing(block -> BuiltInRegistries.BLOCK.getKey(block).toString())).toList()) {
+        for (Block block : sortedBlocks()) {
             JsonObject blockObj = new JsonObject();
             obj.add(BuiltInRegistries.BLOCK.getKey(block).toString(), blockObj);
 
@@ -101,7 +109,8 @@ public class Main {
                 propertyObj.addProperty("value_class_index", valueClassIndices.get(key));
 
                 JsonArray valueIndices = new JsonArray();
-                property.getPossibleValues().forEach(value -> valueIndices.add(allValueClasses.get(key).headMap(value).size())); // headMap().size() is the value's index for the value class (number of elements before the current)
+                SortedMap<Comparable<?>, String> valuesOfClass = allValueClasses.get(key);
+                property.getPossibleValues().forEach(value -> valueIndices.add(valuesOfClass.headMap(value).size())); // headMap().size() is the value's index for the value class (number of elements before the current)
                 propertyObj.add("value_indices", valueIndices);
             }
         }
@@ -110,16 +119,22 @@ public class Main {
     }
 
 
-    private static void collectValueClassIndices(
-            SortedMap<String, LinkedHashSet<ValueClassKey>> properties,
-            Map<ValueClassKey, Integer> dest
+    private static List<Block> sortedBlocks() {
+        return BuiltInRegistries.BLOCK.stream().sorted(Comparator.comparing(b -> BuiltInRegistries.BLOCK.getKey(b).toString())).toList();
+    }
+
+
+    private static Map<ValueClassKey, Integer> collectValueClassIndices(
+            SortedMap<String, LinkedHashSet<ValueClassKey>> properties
     ) {
+        Map<ValueClassKey, Integer> indices = new HashMap<>();
         for (var entry : properties.entrySet()) {
             int count = 0;
             for (ValueClassKey key : entry.getValue()) {
-                dest.put(key, count++);
+                indices.put(key, count++);
             }
         }
+        return indices;
     }
 
 

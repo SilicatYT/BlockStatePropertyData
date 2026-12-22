@@ -20,6 +20,7 @@ repositories {
 }
 
 dependencies {
+    implementation("com.google.code.gson:gson:2.13.2")
     implementation(zipTree(serverJar).matching {
         include("META-INF/**/*.jar")
     })

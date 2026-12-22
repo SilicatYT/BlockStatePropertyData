@@ -3,6 +3,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -19,6 +20,10 @@ public class ServerJar {
     public static Path download(String version, Path destFolder) throws IOException, InterruptedException {
         Path dest = destFolder.resolve(version + ".jar");
         if (Files.exists(dest)) return dest;
+
+        try (DirectoryStream<Path> jars = Files.newDirectoryStream(destFolder, "*.jar")) {
+            jars.forEach(jar -> jar.toFile().delete());
+        }
 
         JsonObject metadata = fetchServerMetadata(version);
         String serverUrl = metadata.getAsJsonObject("downloads").getAsJsonObject("server").get("url").getAsString();

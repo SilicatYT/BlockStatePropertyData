@@ -7,6 +7,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -16,6 +17,7 @@ import com.google.gson.JsonParser;
 public class ServerJar {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private static final String VERSION_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    private static final OffsetDateTime FIRST_SUPPORTED = OffsetDateTime.parse("2026-03-24T12:11:04+00:00"); // 26.1
 
     public static Path download(String version, Path destFolder) throws IOException, InterruptedException {
         Path dest = destFolder.resolve(version + ".jar");
@@ -64,6 +66,11 @@ public class ServerJar {
         for (JsonElement v : versions) {
             JsonObject obj = v.getAsJsonObject();
             if (obj.get("id").getAsString().equals(version)) {
+                OffsetDateTime released = OffsetDateTime.parse(obj.get("releaseTime").getAsString());
+                if (released.isBefore(FIRST_SUPPORTED)) {
+                    throw new IllegalArgumentException(String.format("Unsupported version '%s' (Too old)", version));
+                }
+
                 System.out.println("Found version. Downloading manifest...");
                 JsonObject metadata = fetchJson(obj.get("url").getAsString());
                 System.out.println("Downloaded manifest");

@@ -110,7 +110,11 @@ public class Main {
 
                 JsonArray valueIndices = new JsonArray();
                 SortedMap<Comparable<?>, String> valuesOfClass = allValueClasses.get(key);
-                property.getPossibleValues().forEach(value -> valueIndices.add(valuesOfClass.headMap(value).size())); // headMap().size() is the value's index for the value class (number of elements before the current)
+                property.getPossibleValues().stream()
+                        .sorted()
+                        .forEach(
+                                value -> valueIndices.add(valuesOfClass.headMap(value).size()) // headMap().size() is the value's index for the value class (number of elements before the current)
+                        );
                 propertyObj.add("value_indices", valueIndices);
             }
         }
